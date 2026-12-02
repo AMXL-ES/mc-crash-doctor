@@ -16,7 +16,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$script:Version = '1.0'
+$script:Version = '1.1'
 
 function Get-TextFromFile {
     param([string]$Path)
@@ -106,6 +106,21 @@ function Get-Rules {
         Advice = '看报错里的插件名，先单独移除它启动一次；确认能起来再逐个加回，找出那一个。'
     }
     $rules += [pscustomobject]@{
+        Id = 'glfw'; Level = '致命'; Title = '显卡/驱动层起不来窗口'
+        Regex = 'GLFW error|Failed to create window|Could not create window|WGL context|OpenGL .{0,30}failed'
+        Advice = '先更新显卡驱动；笔记本双显卡要在驱动面板里强制用独显跑 java.exe；集显太老就把渲染距离和光影关掉。'
+    }
+    $rules += [pscustomobject]@{
+        Id = 'lwjgl'; Level = '致命'; Title = 'LWJGL / 本机运行库缺失或位数不对'
+        Regex = 'UnsatisfiedLinkError|no lwjgl in java\.library\.path|lwjgl .{0,40}not found'
+        Advice = '启动器给的 Java 位数（32/64）不对，或运行库缺失。换启动器自带的 64 位 Java 21/17 试一次。'
+    }
+    $rules += [pscustomobject]@{
+        Id = 'invalid-mod'; Level = '警告'; Title = 'mods 目录里有坏文件'
+        Regex = 'Invalid mod file|not a valid mod file|Failed to load mod|ZipException'
+        Advice = 'mods 里有下载不完整或放错版本的 jar。先只留整合包自带的那几个启动一次，再逐个加回去。'
+    }
+    $rules += [pscustomobject]@{
         Id = 'version'; Level = '致命'; Title = '服务端与客户端/插件版本不兼容'
         Regex = 'not compatible with this server|This server is not compatible|requires Minecraft .{0,20} but'
         Advice = '服务端核心、插件、模组三者的 MC 版本必须对齐。先确认服务端版本，再换插件/模组。'
@@ -124,7 +139,11 @@ function Find-LogTarget {
         if (Test-Path -LiteralPath $LogPath) { return (Resolve-Path -LiteralPath $LogPath).Path }
         return ''
     }
-    if ($ServerPath -eq '') { return '' }
+    if ($ServerPath -eq '') {
+        $mc = Join-Path $env:APPDATA '.minecraft\logs\latest.log'
+        if (Test-Path -LiteralPath $mc) { return (Resolve-Path -LiteralPath $mc).Path }
+        return ''
+    }
     $candidates = @(
         (Join-Path $ServerPath 'logs\latest.log'),
         (Join-Path $ServerPath 'server\logs\latest.log')
@@ -137,7 +156,8 @@ function Find-LogTarget {
 
 function Get-CrashReport {
     param([string]$ServerPath)
-    if ($ServerPath -eq '') { return $null }
+    if ($ServerPath -eq '') { $ServerPath = Join-Path $env:APPDATA '.minecraft' }
+    if (-not (Test-Path -LiteralPath $ServerPath)) { return $null }
     $rep = Get-ChildItem -LiteralPath $ServerPath -Recurse -Filter 'crash-*.txt' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $rep) { return $null }
     $text = Get-TextFromFile -Path $rep.FullName
@@ -175,6 +195,8 @@ if ($logFile -eq '') {
 $text = Get-TextFromFile -Path $logFile
 $lines = @($text -split "`r?`n")
 $info = Get-ServerInfo -Lines $lines
+$isClient = ($text -match 'Setting user:|Launching Minecraft|BEGIN ERROR REPORT|LWJGL Version')
+if ($isClient -and $info.Kind -eq '未知') { $info.Kind = '客户端（.minecraft）' }
 $crash = Get-CrashReport -ServerPath $ServerPath
 
 $rules = Get-Rules
