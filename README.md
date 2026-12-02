@@ -1,9 +1,11 @@
-# MC 崩溃诊断器 v1.0
+# MC 崩溃诊断器 v1.1
 
-读 Minecraft **服务端**日志，直接给中文结论：哪出错了、改哪里、怎么验证。
+读 Minecraft **服务端或客户端**日志，直接给中文结论：哪出错了、改哪里、怎么验证。
 不用把整段乱码日志发到群里等人回复。
 
-## 能查什么（15 类）
+客户端：不带参数双击 `run.bat`，会自动找 `%APPDATA%\.minecraft\logs\latest.log`。
+
+## 能查什么（18 类）
 
 | 类别 | 典型现象 |
 |---|---|
@@ -21,6 +23,9 @@
 | 下载依赖失败 | `UnknownHostException`、`SocketTimeoutException` |
 | 插件加载失败 | `Could not load 'plugins/xxx.jar'` |
 | 版本不兼容 | `not compatible with this server` |
+| 显卡/驱动起不来窗口（客户端） | `GLFW error`、`Failed to create window` |
+| LWJGL / 运行库缺失（客户端） | `UnsatisfiedLinkError`、`no lwjgl in java.library.path` |
+| mods 里有坏文件（客户端） | `Invalid mod file`、`ZipException` |
 | 未分类异常 | 其他 `Exception in thread` |
 
 另外会读 `crash-reports/crash-*.txt`，把 `Description:` 那一行抓出来一起给。
